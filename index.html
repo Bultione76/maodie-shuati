@@ -227,6 +227,61 @@ input[type=text]{width:100%;padding:12px 14px;border-radius:12px;border:none;bac
 mark.hl{color:inherit;padding:0 1px;border-radius:2px}
 mark.hl-point{background:linear-gradient(transparent 55%,var(--hl-point) 55%)}
 mark.hl-pit{background:linear-gradient(transparent 55%,var(--hl-pit) 55%)}
+
+/* ===== 动画层（预览版，确认后同步正式版） ===== */
+#app{will-change:transform,opacity}
+#app.anim-fwd{animation:page-fwd .2s ease-out both}
+#app.anim-back{animation:page-back .2s ease-out both}
+#app.anim-next .qcard,#app.anim-next .tagrow{animation:q-in .15s ease-out both}
+#app.q-leaving .qcard,#app.q-leaving .tagrow,#app.q-leaving .explain{animation:q-out .09s ease-in both}
+@keyframes page-fwd{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:translateX(0)}}
+@keyframes page-back{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:translateX(0)}}
+@keyframes q-in{from{opacity:0;transform:translateX(38px)}to{opacity:1;transform:translateX(0)}}
+@keyframes q-out{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(-38px)}}
+/* 按钮按压回弹 */
+button,.course,.listrow,.qitem,.mhead,.grow,.contactrow{transition:transform .15s ease,filter .15s ease,background-color .18s ease,color .18s ease,box-shadow .18s ease}
+button:active,.course:active,.listrow:active,.qitem:active,.grow:active{transform:scale(.97);filter:brightness(.96)}
+.opt:active{transform:scale(.985)}
+.chip:active,.circlebtn:active,.pillbtn:active{transform:scale(.94)}
+/* 主按钮水波纹 */
+.btn.primary,.btn.review,.btn.inf,.confirmbtn{position:relative;overflow:hidden}
+.ripple{position:absolute;border-radius:9999px;background:rgba(255,255,255,.45);transform:scale(0);pointer-events:none;animation:ripple .45s ease-out forwards}
+@keyframes ripple{to{transform:scale(2.6);opacity:0}}
+/* 选项状态过渡与答对/答错反馈 */
+.opt{transition:background-color .18s ease,color .18s ease,transform .15s ease,box-shadow .25s ease}
+.opt .lb{transition:background-color .18s ease,color .18s ease}
+.opt.right{animation:opt-right .25s ease-out both}
+.opt.wrong{animation:opt-wrong .25s ease-in-out both}
+@keyframes opt-right{from{box-shadow:inset 0 0 0 0 var(--good-bg)}to{box-shadow:inset 0 0 0 999px var(--good-bg)}}
+@keyframes opt-wrong{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}55%{transform:translateX(4px)}80%{transform:translateX(-2px)}}
+/* 高光浮现（荧光笔扫过） */
+mark.hl{background-repeat:no-repeat;animation:hl-in .25s ease-out both}
+@keyframes hl-in{from{background-size:0% 100%}to{background-size:100% 100%}}
+/* 菜单与抽屉 */
+.qmenu{transform-origin:top right;animation:menu-in .18s ease-out both}
+@keyframes menu-in{from{opacity:0;transform:scale(.9) translateY(-4px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.overlay{animation:overlay-in .2s ease-out both}
+@keyframes overlay-in{from{opacity:0}to{opacity:1}}
+.igsheet{animation:sheet-up .25s cubic-bezier(.32,.72,.35,1) both}
+@keyframes sheet-up{from{opacity:.6;transform:translateY(56px)}to{opacity:1;transform:translateY(0)}}
+/* 列表条目依次淡入上浮（只前8个错开，其余同时） */
+.mitem,.qitem,.course{animation:list-in .22s ease-out both}
+.mitem:nth-child(3),.qitem:nth-of-type(2),.course:nth-of-type(2){animation-delay:.03s}
+.mitem:nth-child(4),.qitem:nth-of-type(3),.course:nth-of-type(3){animation-delay:.06s}
+.mitem:nth-child(5),.qitem:nth-of-type(4),.course:nth-of-type(4){animation-delay:.09s}
+.mitem:nth-child(6),.qitem:nth-of-type(5){animation-delay:.12s}
+.mitem:nth-child(7),.qitem:nth-of-type(6){animation-delay:.15s}
+.mitem:nth-child(8),.qitem:nth-of-type(7){animation-delay:.18s}
+.mitem:nth-child(9),.qitem:nth-of-type(8){animation-delay:.21s}
+@keyframes list-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+/* 结算数字 */
+.stats b{font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){
+ #app.anim-fwd,#app.anim-back,#app.anim-next .qcard,#app.anim-next .tagrow,#app.q-leaving .qcard,#app.q-leaving .tagrow,#app.q-leaving .explain,
+ .opt.right,.opt.wrong,mark.hl,.qmenu,.overlay,.igsheet,.mitem,.qitem,.course,.ripple{animation:none!important}
+ button,.course,.listrow,.qitem,.mhead,.grow,.opt{transition:none!important}
+ button:active,.course:active,.listrow:active,.qitem:active,.grow:active,.opt:active{transform:none;filter:none}
+}
 .textbtn{display:block;margin:8px auto 0;border:none;background:none;color:var(--dim);font-size:15px;cursor:pointer;padding:10px}
 </style>
 </head>
@@ -300,7 +355,18 @@ const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+
 function counts(ci){let un=0,rev=0,mas=0,total=0;for(const q of QS){if(q.ci!==ci)continue;total++;const p=S.prog[q.id];if(!p)un++;else if(p.s==='m')mas++;else rev++}return{un,rev,mas,total}}
 function favCount(ci){return S.fav.filter(id=>BYID[id]&&BYID[id].ci===ci).length}
 function setBottom(html,cls){if(!html){bottom.style.display='none';return}bottom.style.display='block';bInner.className='inner '+(cls||'');bInner.innerHTML=html}
-function go(v){cancelStream();if(v.page==='mastered'&&!v.keep)mState=null;view=v;window.scrollTo(0,0);render()}
+const PAGE_DEPTH={home:0,about:1,course:1,settings:2,mastered:2,fav:2,quiz:3,mDetail:3,fDetail:3,settle:3,card:4,reviewQ:5};
+let pendingAnim=null,advancePending=null;
+const reducedMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function go(v){
+ if(advancePending){const f=advancePending;advancePending=null;f()}
+ cancelStream();
+ const old=view.page;
+ if(old==='quiz'&&v.page==='quiz')pendingAnim='anim-next';
+ else if(old!==v.page)pendingAnim=(PAGE_DEPTH[v.page]??1)>=(PAGE_DEPTH[old]??1)?'anim-fwd':'anim-back';
+ if(v.page==='mastered'&&!v.keep)mState=null;
+ view=v;window.scrollTo(0,0);render();
+}
 // 系统返回逐级返回：App 经 JS bridge 调 __handleBack，浏览器经 history 守卫调同一逻辑
 function handleBack(){
  if(view.menu){view.menu=false;render();return true}
@@ -344,18 +410,20 @@ function catTap(el){
 }
 
 function render(){
- if(view.page==='home')return rHome();
- if(view.page==='course')return rCourse(view.ci);
- if(view.page==='settings')return rSettings(view.ci);
- if(view.page==='quiz')return rQuiz();
- if(view.page==='card')return rCard();
- if(view.page==='reviewQ')return rReviewQ(view.idx);
- if(view.page==='mastered')return rMastered(view.ci,view.keep);
- if(view.page==='mDetail')return rDetail(view.qid,'mastered');
- if(view.page==='fav')return rFav(view.ci);
- if(view.page==='fDetail')return rDetail(view.qid,'fav');
- if(view.page==='settle')return rSettle();
- if(view.page==='about')return rAbout();
+ const anim=pendingAnim;pendingAnim=null;
+ const done=()=>{if(anim&&!reducedMotion()){app.classList.remove('anim-fwd','anim-back','anim-next','q-leaving');void app.offsetWidth;app.classList.add(anim);setTimeout(()=>app.classList.remove(anim),260)}};
+ if(view.page==='home'){rHome();return done()}
+ if(view.page==='course'){rCourse(view.ci);return done()}
+ if(view.page==='settings'){rSettings(view.ci);return done()}
+ if(view.page==='quiz'){rQuiz();return done()}
+ if(view.page==='card'){rCard();return done()}
+ if(view.page==='reviewQ'){rReviewQ(view.idx);return done()}
+ if(view.page==='mastered'){rMastered(view.ci,view.keep);return done()}
+ if(view.page==='mDetail'){rDetail(view.qid,'mastered');return done()}
+ if(view.page==='fav'){rFav(view.ci);return done()}
+ if(view.page==='fDetail'){rDetail(view.qid,'fav');return done()}
+ if(view.page==='settle'){rSettle();return done()}
+ if(view.page==='about'){rAbout();return done()}
 }
 function rHome(){
  setBottom('');
@@ -552,6 +620,7 @@ function scheduleAfter(q,correct,grade,kind){
  }
 }
 function gradeAndNext(grade){
+ if(advancePending){const f=advancePending;advancePending=null;f();return}
  cancelStream();
  const s=session,rec=s.cur,q=BYID[rec.qid];
  const correct=grade!=='wrong';
@@ -563,16 +632,22 @@ function gradeAndNext(grade){
   const t=todayStr();if(S.today.d!==t)S.today={d:t,n:0};S.today.n++;save();
  }
  scheduleAfter(q,correct,grade,rec.kind);
- if(s.mode==='single')return finishSession(false);
- nextQuestion();
+ const advance=()=>{view.menu=false;if(s.mode==='single')return finishSession(false);nextQuestion()};
+ if(reducedMotion()||view.page!=='quiz')return advance();
+ app.classList.add('q-leaving');
+ const timer=setTimeout(()=>{advancePending=null;advance()},90);
+ advancePending=()=>{clearTimeout(timer);advance()};
 }
 function finishSession(exhausted){
  cancelStream();
  const s=session;
  if(!s||s.graded===0&&s.records.every(r=>r.result==null)){go({page:'course',ci:s?s.ci:0});return}
- view={page:'settle',exhausted:!!exhausted};window.scrollTo(0,0);render();
+ pendingAnim='anim-fwd';view={page:'settle',exhausted:!!exhausted};window.scrollTo(0,0);render();
 }
-function exitSession(){finishSession(false)}
+function exitSession(){
+ if(advancePending){const f=advancePending;advancePending=null;f()}
+ finishSession(false);
+}
 // ---------- quiz page ----------
 function stemHtml(q,rec){
  let h=`<span class="qtag">${q.kind?'变式题·':''}${q.type}题${q.ch?' · 第'+q.ch+'章':''}${session&&session.mode==='infinite'?' · 无限流':''}</span>`;
@@ -767,7 +842,7 @@ function mAns(q){
 }
 function mItemHtml(q,noAnim){
  const a=mAns(q);
- return `<div class="mitem" id="m-${q.id}" onclick="go({page:'mDetail',qid:'${q.id}'})">
+ return `<div class="mitem" id="m-${q.id}"${noAnim?' style="animation:none"':''} onclick="go({page:'mDetail',qid:'${q.id}'})">
    <div class="mhead" style="cursor:pointer">
     <div class="mmeta"><span class="qtag">${q.kind?'变式题·':''}${q.type}题</span>
     ${a.result?`<span class="mmark ${a.result==='right'?'ok':'no'}">${a.result==='right'?'✓':'✕'}</span>`:''}
@@ -908,12 +983,12 @@ function rSettle(){
   :n.rev===0?'待复习清完了，全部毕业！':'不错，错题都在待复习里等你，下次见。';
  app.innerHTML=`<div class="settle">${catHtml(96,mood)}<div class="say">${say}</div>
  <div class="ssub">${COURSES[s.ci].short} · 答对率 ${rate}% · 本轮 ${s.graded} 道</div>
- <div class="stats"><div class="sc"><b>${s.graded}</b><span>本轮已刷</span></div>
- <div class="sc"><b style="color:var(--good)">${s.correct}</b><span>答对</span></div>
- <div class="sc"><b style="color:var(--bad)">${s.graded-s.correct}</b><span>答错</span></div>
- <div class="sc"><b>${rate}%</b><span>答对率</span></div>
- <div class="sc"><b style="color:${COURSES[s.ci].color}">${s.graduated}</b><span>新毕业</span></div>
- <div class="sc"><b style="color:var(--accent)">${n.rev}</b><span>待复习还剩</span></div></div></div>
+ <div class="stats"><div class="sc"><b data-count="${s.graded}">${s.graded}</b><span>本轮已刷</span></div>
+ <div class="sc"><b data-count="${s.correct}" style="color:var(--good)">${s.correct}</b><span>答对</span></div>
+ <div class="sc"><b data-count="${s.graded-s.correct}" style="color:var(--bad)">${s.graded-s.correct}</b><span>答错</span></div>
+ <div class="sc"><b data-count="${rate}" data-suffix="%">${rate}%</b><span>答对率</span></div>
+ <div class="sc"><b data-count="${s.graduated}" style="color:${COURSES[s.ci].color}">${s.graduated}</b><span>新毕业</span></div>
+ <div class="sc"><b data-count="${n.rev}" style="color:var(--accent)">${n.rev}</b><span>待复习还剩</span></div></div></div>
  <button class="btn primary" style="--c:${COURSES[s.ci].color}" onclick="againRound()">再来一轮</button>
  <div class="grouplist">
  ${s.mode!=='review'&&n.rev?`<div class="grow" onclick="startSession(${s.ci},'review')"><div><div class="t">做复习</div><div class="s">待复习 ${n.rev} 道，趁热清掉</div></div><div class="chev">›</div></div>`:''}
@@ -921,6 +996,17 @@ function rSettle(){
  <div class="grow" onclick="resetCourse(${s.ci})"><div><div class="t">从头再来</div><div class="s">清空这门课的进度，重新开始</div></div><div class="chev">›</div></div>
  </div>
  <button class="textbtn" onclick="go({page:'course',ci:${s.ci}})">回课程页</button>`;
+ countUpStats();
+}
+function countUpStats(){
+ if(reducedMotion())return;
+ document.querySelectorAll('.stats b[data-count]').forEach(el=>{
+  const target=+el.dataset.count,suffix=el.dataset.suffix||'';
+  if(!target)return;
+  const t0=performance.now(),dur=250;
+  const tick=t=>{const k=Math.min(1,(t-t0)/dur);el.textContent=Math.round(target*(1-Math.pow(1-k,2)))+suffix;if(k<1)requestAnimationFrame(tick)};
+  el.textContent='0'+suffix;requestAnimationFrame(tick);
+ });
 }
 function againRound(){
  const s=session;
@@ -941,6 +1027,7 @@ const CHANGELOG=[
   '题目高光：答完后高亮题干重点、坑词与填空答案，解析流完后同步高亮，可在设置里关',
   '答题页右上角收藏改为 ⋯ 菜单：收藏与题目高光开关收进菜单，已收藏有小标记，无限流设置按钮保留',
   '耄耋解析流式输出，点一下看全文',
+  '新增动画：换页滑动、按钮按压回弹与水波纹、下一题滑入、答错轻抖、高光扫过浮现、菜单与设置抽屉动效、结算数字滚动',
   '修复深色模式状态栏不变色、已掌握作答闪一下；双指缩放锁定，系统返回逐级退']},
  {v:'v1.0',date:'2026-12-25',items:[
   '耄耋刷题上线：食品分析、食品标准与法规、习思想概论三门课，共888道原题加食品两门变式题',
@@ -967,6 +1054,15 @@ function rAbout(){
  <div class="sub" style="margin:18px 2px 10px;font-weight:700;color:var(--text)">更新日志</div>`+
  CHANGELOG.map(c=>`<div class="card clog"><h3>${c.v}</h3><div class="cdate">${c.date}</div><ul>${c.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>`).join('');
 }
+document.addEventListener('pointerdown',e=>{
+ if(reducedMotion())return;
+ const btn=e.target.closest('.btn.primary,.btn.review,.btn.inf,.confirmbtn');
+ if(!btn||btn.disabled)return;
+ const r=btn.getBoundingClientRect(),d=Math.max(r.width,r.height);
+ const sp=document.createElement('span');sp.className='ripple';
+ sp.style.cssText=`width:${d}px;height:${d}px;left:${e.clientX-r.left-d/2}px;top:${e.clientY-r.top-d/2}px`;
+ btn.appendChild(sp);setTimeout(()=>sp.remove(),480);
+});
 render();
 </script>
 <script>
