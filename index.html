@@ -199,7 +199,15 @@ input[type=text]{width:100%;padding:12px 14px;border-radius:12px;border:none;bac
 .clog h3{margin:0 0 4px;font-size:17px}
 .clog .cdate{color:var(--dim);font-size:13px;margin-bottom:10px}
 .clog ul{margin:0;padding-left:18px;line-height:1.75;font-size:15px}
-.homefoot{cursor:pointer;padding:8px}
+.homefoot{cursor:pointer;padding:8px;font-size:12px;opacity:.55}
+.aboutcard{padding:20px;margin-bottom:14px}
+.aboutcard h3{margin:0 0 10px;font-size:16px}
+.aboutver{color:var(--dim);font-size:13px;margin-bottom:14px}
+.contactrow{cursor:pointer;font-size:15px;padding:4px 0}
+.qqline{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:15px}
+.qqnum{font-weight:700;font-size:17px;-webkit-user-select:text;user-select:text}
+.copybtn{border:none;border-radius:9999px;background:var(--surface-2);color:var(--text);padding:7px 16px;font-size:14px;cursor:pointer}
+.copytip{color:var(--good);font-size:13px;min-height:18px;margin-top:8px}
 .textbtn{display:block;margin:8px auto 0;border:none;background:none;color:var(--dim);font-size:15px;cursor:pointer;padding:10px}
 </style>
 </head>
@@ -246,7 +254,7 @@ function handleBack(){
  if(view.page==='quiz'&&view.infSet){view.infSet=false;render();return true}
  const p=view.page;
  if(p==='home')return false;
- if(p==='course'||p==='changelog')go({page:'home'});
+ if(p==='course'||p==='about')go({page:'home'});
  else if(p==='settings'||p==='mastered'||p==='fav')go({page:'course',ci:view.ci});
  else if(p==='mDetail')go({page:'mastered',ci:BYID[view.qid].ci,keep:true});
  else if(p==='fDetail')go({page:'fav',ci:BYID[view.qid].ci});
@@ -294,7 +302,7 @@ function render(){
  if(view.page==='fav')return rFav(view.ci);
  if(view.page==='fDetail')return rDetail(view.qid,'fav');
  if(view.page==='settle')return rSettle();
- if(view.page==='changelog')return rChangelog();
+ if(view.page==='about')return rAbout();
 }
 function rHome(){
  setBottom('');
@@ -308,7 +316,7 @@ function rHome(){
    <div class="nums"><span>已掌握 <b class="mas">${n.mas}</b>/${n.total}</span><span>待复习 <b>${n.rev}</b></span><span>未刷 <b>${n.un}</b></span></div>
    </div><div class="chev">›</div></div>`}).join('')+
  `<div class="sub" style="text-align:center;margin-top:20px">进度存在这台设备的浏览器里，换设备不互通</div>
- <div class="sub homefoot" style="text-align:center" onclick="go({page:'changelog'})">v1.2 · 更新日志 ›</div>`;
+ <div class="sub homefoot" style="text-align:center" onclick="go({page:'about'})">关于</div>`;
 }
 function rCourse(ci){
  setBottom('');const c=COURSES[ci],n=counts(ci),pct=n.total?Math.round(n.mas/n.total*100):0;
@@ -866,9 +874,22 @@ const CHANGELOG=[
   '关联推荐与错题重复两个开关，错题本轮隔至少6道重现、重现答对不改标签',
   '答题卡回看、收藏、耄耋解析，进度存在各自设备浏览器里']}
 ];
-function rChangelog(){
+function revealQQ(el){
+ el.outerHTML=`<div class="qqline"><span>作者 QQ</span><span class="qqnum">1465330945</span><button class="copybtn" onclick="copyQQ()">复制</button></div><div class="copytip" id="copyTip"></div>`;
+}
+function copyQQ(){
+ const tip=document.getElementById('copyTip');
+ const done=ok=>{if(tip)tip.textContent=ok?'已复制':'复制失败，长按号码手动复制'};
+ const fallback=()=>{try{const ta=document.createElement('textarea');ta.value='1465330945';ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();const ok=document.execCommand('copy');ta.remove();done(ok)}catch(e){done(false)}};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText('1465330945').then(()=>done(true),fallback);
+ else fallback();
+}
+function rAbout(){
  setBottom('');
- app.innerHTML=`<div class="top"><button class="circlebtn" onclick="go({page:'home'})">‹</button><h2>更新日志</h2>${catHtml(48)}</div>`+
+ app.innerHTML=`<div class="top"><button class="circlebtn" onclick="go({page:'home'})">‹</button><h2>关于</h2>${catHtml(48)}</div>
+ <div class="card aboutcard"><div class="aboutver">耄耋刷题 v1.2</div>
+ <div class="contactrow" onclick="revealQQ(this)">有问题联系作者 ›</div></div>
+ <div class="sub" style="margin:18px 2px 10px;font-weight:700;color:var(--text)">更新日志</div>`+
  CHANGELOG.map(c=>`<div class="card clog"><h3>${c.v}</h3><div class="cdate">${c.date}</div><ul>${c.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>`).join('');
 }
 render();
