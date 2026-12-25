@@ -195,6 +195,11 @@ input[type=text]{width:100%;padding:12px 14px;border-radius:12px;border:none;bac
 .grouplist .t{font-size:16px;font-weight:700;text-align:left}
 .grouplist .s{color:var(--dim);font-size:14px;margin-top:2px;text-align:left}
 .grouplist .chev{color:var(--dim);font-size:20px}
+.clog{padding:20px;margin-bottom:14px}
+.clog h3{margin:0 0 4px;font-size:17px}
+.clog .cdate{color:var(--dim);font-size:13px;margin-bottom:10px}
+.clog ul{margin:0;padding-left:18px;line-height:1.75;font-size:15px}
+.homefoot{cursor:pointer;padding:8px}
 .textbtn{display:block;margin:8px auto 0;border:none;background:none;color:var(--dim);font-size:15px;cursor:pointer;padding:10px}
 </style>
 </head>
@@ -241,7 +246,7 @@ function handleBack(){
  if(view.page==='quiz'&&view.infSet){view.infSet=false;render();return true}
  const p=view.page;
  if(p==='home')return false;
- if(p==='course')go({page:'home'});
+ if(p==='course'||p==='changelog')go({page:'home'});
  else if(p==='settings'||p==='mastered'||p==='fav')go({page:'course',ci:view.ci});
  else if(p==='mDetail')go({page:'mastered',ci:BYID[view.qid].ci,keep:true});
  else if(p==='fDetail')go({page:'fav',ci:BYID[view.qid].ci});
@@ -289,6 +294,7 @@ function render(){
  if(view.page==='fav')return rFav(view.ci);
  if(view.page==='fDetail')return rDetail(view.qid,'fav');
  if(view.page==='settle')return rSettle();
+ if(view.page==='changelog')return rChangelog();
 }
 function rHome(){
  setBottom('');
@@ -301,7 +307,8 @@ function rHome(){
    <div class="bar"><i style="width:${pct}%"></i></div>
    <div class="nums"><span>已掌握 <b class="mas">${n.mas}</b>/${n.total}</span><span>待复习 <b>${n.rev}</b></span><span>未刷 <b>${n.un}</b></span></div>
    </div><div class="chev">›</div></div>`}).join('')+
- `<div class="sub" style="text-align:center;margin-top:20px">进度存在这台设备的浏览器里，换设备不互通</div>`;
+ `<div class="sub" style="text-align:center;margin-top:20px">进度存在这台设备的浏览器里，换设备不互通</div>
+ <div class="sub homefoot" style="text-align:center" onclick="go({page:'changelog'})">v1.2 · 更新日志 ›</div>`;
 }
 function rCourse(ci){
  setBottom('');const c=COURSES[ci],n=counts(ci),pct=n.total?Math.round(n.mas/n.total*100):0;
@@ -351,7 +358,7 @@ function rSettings(ci){
  <div class="chips"><button class="chip ${!p.chs.length?'on':''}" onclick="_cch('__all')">全部</button>
  ${Array.from({length:17},(_,i)=>i+1).map(n=>`<button class="chip ${p.chs.includes(n)?'on':''}" onclick="_cch(${n})">第${n}章</button>`).join('')}</div>`:''}
  <div class="card switchcard">
- <div class="switchrow"><div><b>关联推荐</b><small>答错或蒙的之后，隔几道推一道同知识点的题</small></div>
+ <div class="switchrow"><div><b>关联推荐</b><small>答错或蒙的之后，隔几道推一道同知识点、不同题型的题</small></div>
   <div class="sw ${p.rel?'on':''}" onclick="S.prefs.rel=!S.prefs.rel;save();render()"><i></i></div></div>
  <div class="switchrow"><div><b>错题重复</b><small>答错的题隔至少6道在本轮重现，重现答对不改标签</small></div>
   <div class="sw ${p.rep?'on':''}" onclick="S.prefs.rep=!S.prefs.rep;save();render()"><i></i></div></div></div>
@@ -430,19 +437,24 @@ function nextQuestion(){
 }
 function pickRelated(r){
  const s=session,repIds=new Set(s.repQ.map(x=>x.qid));
- let pool=QS.filter(q=>q.ci===s.ci&&q.tag===r.tag&&q.id!==r.src&&!s.seen[q.id]&&!repIds.has(q.id));
- if(s.mode==='new')pool=pool.filter(q=>!S.prog[q.id]&&typeMatch(q,s.ci)&&(s.ci!==2||q.kind||!S.prefs.chs.length||S.prefs.chs.includes(q.ch)));
+ const src=BYID[r.src],srcType=src?src.type:null;
+ // 关联题只推原题、不推变式；不受题型筛选/章节限制，思政可跨章节
+ let pool=QS.filter(q=>q.ci===s.ci&&!q.kind&&q.tag===r.tag&&q.id!==r.src&&!s.seen[q.id]&&!repIds.has(q.id));
+ if(s.mode==='new')pool=pool.filter(q=>!S.prog[q.id]);
  else if(s.mode==='review')pool=pool.filter(q=>S.prog[q.id]&&S.prog[q.id].s==='r');
  else if(s.mode==='infinite'){
   const inf=S.prefs.inf,nextIdx=s.records.length;
-  pool=QS.filter(q=>q.ci===s.ci&&q.tag===r.tag&&q.id!==r.src&&!repIds.has(q.id)
-   &&(inf.variant||!q.kind)&&(inf.mastered||!(S.prog[q.id]&&S.prog[q.id].s==='m'))
+  pool=QS.filter(q=>q.ci===s.ci&&!q.kind&&q.tag===r.tag&&q.id!==r.src&&!repIds.has(q.id)
+   &&(inf.mastered||!(S.prog[q.id]&&S.prog[q.id].s==='m'))
    &&(s.lastAt[q.id]==null||nextIdx-s.lastAt[q.id]>6));
   const unseen=pool.filter(q=>!s.seen[q.id]);
   if(unseen.length)pool=unseen;
  }
  else return null;
  if(!pool.length)return null;
+ // 优先推与原题题型不同的，没有再推同题型
+ const diff=pool.filter(q=>q.type!==srcType);
+ if(diff.length)pool=diff;
  return pool[Math.floor(Math.random()*pool.length)];
 }
 function applyGrade(q,correct,grade,kind){
@@ -501,7 +513,7 @@ function exitSession(){finishSession(false)}
 // ---------- quiz page ----------
 function stemHtml(q,rec){
  let h=`<span class="qtag">${q.kind?'变式题·':''}${q.type}题${q.ch?' · 第'+q.ch+'章':''}${session&&session.mode==='infinite'?' · 无限流':''}</span>`;
- if(rec&&rec.kind==='related')h+=`<span class="badge rel">关联题·${esc(rec.tag||q.tag)}</span>`;
+ if(rec&&rec.kind==='related')h+=`<span class="badge rel">关联题·${esc(rec.tag||q.tag)} · ${q.type}题</span>`;
  if(rec&&rec.kind==='repeat')h+=`<span class="badge rep">错题重现</span>`;
  return `<div class="tagrow">${h}</div>`;
 }
@@ -615,7 +627,7 @@ function infSettingsHtml(){
  <div class="card switchcard" style="margin:16px 0 4px">
  ${row('variant','变式题','多选拆判断 / 单选变填空')}
  ${row('rep','错题重复','答错隔至少6道重现')}
- ${row('rel','关联推荐','答错或蒙的后推同知识点题')}
+ ${row('rel','关联推荐','答错或蒙的后推同知识点、不同题型的题')}
  ${row('mastered','已掌握抽查','已掌握题低概率出现')}
  </div><div class="sub" style="text-align:center">改完关掉继续刷，下一题生效</div></div></div>`;
 }
@@ -838,6 +850,26 @@ function resetCourse(ci){
  if(!confirm('确定清空「'+COURSES[ci].short+'」的全部刷题进度吗？收藏会保留。'))return;
  for(const q of QS)if(q.ci===ci){delete S.prog[q.id];delete S.stats[q.id]}
  save();go({page:'course',ci});
+}
+const CHANGELOG=[
+ {v:'v1.2',date:'2026-12-25',items:[
+  '关联推荐跨题型：答错或蒙的之后，隔3-5道推一道同知识点、不同题型的原题（不推变式题，思政可跨章节），答对只算蒙的',
+  '新增无限流模式：全题型按概率出题，错的、蒙的出现更勤，已掌握低概率抽查；右上角设置可开关变式题、错题重复、关联推荐、已掌握抽查',
+  '已掌握按题型分类、默认全打开作答，可打乱顺序；答错标待复习，返回重开消失，作答痕迹不保存',
+  '题目详情页显示这道题累计答对、答错次数',
+  '耄耋解析流式输出，点一下看全文',
+  '修复深色模式状态栏不变色、已掌握作答闪一下；双指缩放锁定，系统返回逐级退']},
+ {v:'v1.0',date:'2026-12-25',items:[
+  '耄耋刷题上线：食品分析、食品标准与法规、习思想概论三门课，共888道原题加食品两门变式题',
+  '未刷 / 待复习 / 已掌握三档：刷过的进待复习按权重抽，连续答对两次毕业进已掌握',
+  '刷题与复习分开：刷题可选题型（思政可选章节），复习专清待复习',
+  '关联推荐与错题重复两个开关，错题本轮隔至少6道重现、重现答对不改标签',
+  '答题卡回看、收藏、耄耋解析，进度存在各自设备浏览器里']}
+];
+function rChangelog(){
+ setBottom('');
+ app.innerHTML=`<div class="top"><button class="circlebtn" onclick="go({page:'home'})">‹</button><h2>更新日志</h2>${catHtml(48)}</div>`+
+ CHANGELOG.map(c=>`<div class="card clog"><h3>${c.v}</h3><div class="cdate">${c.date}</div><ul>${c.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>`).join('');
 }
 render();
 </script>
