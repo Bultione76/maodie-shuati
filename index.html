@@ -288,6 +288,8 @@ mark.hl{background-repeat:no-repeat;animation:hl-in .25s ease-out both}
  button:active,.course:active,.listrow:active,.qitem:active,.grow:active,.opt:active{transform:none;filter:none}
 }
 
+.rejudgebtn{display:block;width:100%;margin-top:12px;padding:11px;border:none;border-radius:9999px;background:var(--good);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+.rejudgedtag{display:inline-block;margin-top:10px;color:var(--good-text);background:var(--good-bg);font-size:13px;font-weight:700;padding:4px 12px;border-radius:9999px}
 .textbtn{display:block;margin:8px auto 0;border:none;background:none;color:var(--dim);font-size:15px;cursor:pointer;padding:10px}
 </style>
 </head>
@@ -690,6 +692,8 @@ function stemHtml(q,rec){
  if(rec&&rec.kind==='repeat')h+=`<span class="badge rep">错题重现</span>`;
  return `<div class="tagrow">${h}</div>`;
 }
+// 判断题选项固定顺序：A=对、B=错，所有模式不打乱（变式多选拆判断同样对在前错在后）
+function optOrder(q,order){if(q.type==='判断')return q.options.map((_,i)=>i);return order||q.options.map((_,i)=>i)}
 function questionBody(q,rec,readonly){
  let h=stemHtml(q,rec)+`<div class="card qcard">`;
  const answered=readonly||(rec&&rec.result!=null)||(rec&&rec.revealed);
@@ -698,10 +702,10 @@ function questionBody(q,rec,readonly){
  }else if(q.type==='填空'&&answered)h+=`<div class="stem">${hlFillStem(q)}</div>`;
  else h+=`<div class="stem">${answered?hlText(q.stem,q.hl[0]):esc(q.stem)}</div>`;
  if(q.type==='填空'){
-  if(!readonly)h+=`<input type="text" id="fillIn" placeholder="先在心里或这里写下答案" value="${esc(rec?rec.fill||'':'')}" ${answered?'disabled':''}>`;
+  if(!readonly){const inPass=session&&session.mode==='pass';h+=`<input type="text" id="fillIn" data-qid="${q.id}" autocomplete="off" ${inPass?'':'placeholder="先在心里或这里写下答案"'} oninput="if(session&&session.cur&&session.cur.qid==='${q.id}')session.cur.fill=this.value" value="${esc(rec?rec.fill||'':'')}" ${answered?'disabled':''}>`}
   if(answered)h+=`<p class="answerline">正确答案：<b>${hlOn()?ansParts(q.answer).map(p=>'<mark class="hl hl-point">'+esc(p)+'</mark>').join('；'):esc(q.answer)}</b></p>`;
  }else{
-  const order=(rec&&rec.order)||q.options.map((_,i)=>i);
+  const order=optOrder(q,rec&&rec.order);
   h+='<div class="opts">'+order.map((oi,pos)=>{const key='ABCD'[oi],t=q.options[oi];
    let cls='opt',lb='ABCD'[pos];
    if(rec&&rec.sel.includes(key))cls+=' sel';
@@ -766,7 +770,8 @@ function dotsMenuHtml(q){
 }
 function preserveFill(){
  const inp=document.getElementById('fillIn');
- if(inp&&session&&session.cur)session.cur.fill=inp.value;
+ // 只把输入框的值存回它自己那道题：切题后旧 DOM 还在时不能写进下一题（填空串答案 bug）
+ if(inp&&session&&session.cur&&inp.dataset&&inp.dataset.qid===session.cur.qid)session.cur.fill=inp.value;
 }
 function toggleMenu(){preserveFill();view.menu=!view.menu;render()}
 function closeMenu(){preserveFill();view.menu=false;render()}
@@ -923,7 +928,7 @@ function mTap(qid,key){
   const el=document.getElementById('m-'+qid);
   if(el){
    el.querySelectorAll('.opts .opt').forEach((btn,pos)=>{
-    btn.classList.toggle('sel',a.sel.includes('ABCD'[a.order[pos]]));
+    btn.classList.toggle('sel',a.sel.includes('ABCD'[optOrder(q,a.order)[pos]]));
    });
    const cb=el.querySelector('.confirmbtn');if(cb)cb.disabled=!a.sel.length;
   }
@@ -949,7 +954,7 @@ function mBody(q,a,noAnim){
  let h='';
  if(q.group)h+=`<div class="judgeitem" style="margin:0 0 14px"><span class="jpill">判断</span>${a.result!=null?hlText(q.stem,q.hl[0]):esc(q.stem)}</div>`;
  if(q.type==='填空'){
-  h+=`<input type="text" onclick="event.stopPropagation()" id="mfill-${q.id}" placeholder="先在心里或这里写下答案" value="${esc(a.fill||'')}" ${a.revealed?'disabled':''}>`;
+  h+=`<input type="text" onclick="event.stopPropagation()" oninput="mAns(BYID['${q.id}']).fill=this.value" id="mfill-${q.id}" data-qid="${q.id}" autocomplete="off" placeholder="先在心里或这里写下答案" value="${esc(a.fill||'')}" ${a.revealed?'disabled':''}>`;
   if(!a.revealed)h+=`<button class="confirmbtn" style="--c:${COURSES[q.ci].color}" onclick="event.stopPropagation();mReveal('${q.id}')">查看答案</button>`;
   else{
    h+=`<p class="answerline">正确答案：<b>${hlOn()?ansParts(q.answer).map(p=>'<mark class="hl hl-point">'+esc(p)+'</mark>').join('；'):esc(q.answer)}</b></p>`;
@@ -960,7 +965,7 @@ function mBody(q,a,noAnim){
   }
  }else{
   const answered=a.result!=null;
-  h+='<div class="opts">'+a.order.map((oi,pos)=>{const key='ABCD'[oi],t=q.options[oi];
+  h+='<div class="opts">'+optOrder(q,a.order).map((oi,pos)=>{const key='ABCD'[oi],t=q.options[oi];
    let cls='opt',lb='ABCD'[pos];
    if(a.sel.includes(key))cls+=' sel';
    if(answered){if(q.answer.includes(key)){cls+=' right';lb='✓'}else if(a.sel.includes(key)){cls+=' wrong';lb='✕'}}
@@ -1042,7 +1047,7 @@ function startPass(ci){
  }
  session={ci,mode:'pass',records:p.order.map(id=>{const r=p.rec[id]||{};const q=BYID[id];
   return{qid:id,kind:'pass',result:null,grade:null,sel:r.sel||[],fill:r.fill||'',skip:!!r.skip,revealed:false,
-   order:r.order||shuffleArr(q.options.map((_,i)=>i))}}),
+   order:q.type==='判断'?q.options.map((_,i)=>i):(r.order||shuffleArr(q.options.map((_,i)=>i)))}}),
   idx:Math.min(p.idx||0,p.order.length-1),seen:{},lastAt:{},repQ:[],relQ:[],graded:0,graduated:0,correct:0,cur:null};
  session.cur=session.records[session.idx];
  passSync();
@@ -1071,13 +1076,42 @@ function passAdvance(){
  s.idx++;s.cur=s.records[s.idx];passSync();
  pendingAnim='anim-next';render();window.scrollTo(0,0);
 }
-function normFill(t){return String(t||'').toLowerCase().replace(/[\s，。；、,.;:：·\-—_（）()《》""''「」]/g,'')}
+// 过一遍填空规范化放宽：全半角统一；数字间 ~/-/至/到 等价为 ~；% 与 / 等价为分隔符；
+ // 化学式里字母间的 0 按 O 处理（标准答案 Na0H 笔误，写 NaOH 也算对）；其余标点空格忽略
+function normFill(t){
+ let s=String(t||'').normalize('NFKC').toLowerCase();
+ s=s.replace(/(\d)\s*(?:~|-|—|–|至|到)\s*(\d)/g,'$1~$2');
+ s=s.replace(/%/g,'/');
+ s=s.replace(/([a-z])0([a-z])/g,'$1o$2').replace(/([a-z]\d)0(?!\d)/g,'$1o');
+ s=s.replace(/[\s，。；、,.;:：·\-—_（）()《》""''「」°]/g,'');
+ return s.replace(/^\/+|\/+$/g,'');
+}
+// 标准答案的可接受写法：原文、多空拼接、括号别名（粗灰分（总灰分）写哪个都对）
+function fillAnswerForms(ans){
+ const parts=ansParts(ans);
+ const opts=parts.map(p=>{
+  const m=p.match(/^(.+?)[（(]([^（）()]+)[）)]$/);
+  if(!m)return[p];
+  const out=m[1].trim(),inn=m[2].trim();
+  return[p,out,inn,out+inn];
+ });
+ let combos=[''];
+ for(const o of opts){const next=[];for(const c of combos)for(const x of o)next.push(c+x);combos=next.slice(0,64)}
+ const forms=[ans,parts.join(''),...combos].map(normFill).filter(Boolean);
+ return[...new Set(forms)];
+}
 function passJudge(q,rec){
  if(rec.skip)return 'skip';
  if(q.type==='填空'){
   const mine=normFill(rec.fill);if(!mine)return 'skip';
-  const parts=ansParts(q.answer).map(normFill).join('');
-  return mine===normFill(q.answer)||mine===parts?'right':'wrong';
+  const forms=fillAnswerForms(q.answer);
+  if(forms.includes(mine))return 'right';
+  // 多空题：分隔符写不写、写哪种都行，去掉分隔符再比
+  if(ansParts(q.answer).length>1){
+   const strip=x=>x.replace(/[\/~]/g,'');
+   if(forms.some(f=>strip(f)===strip(mine)))return 'right';
+  }
+  return 'wrong';
  }
  if(!rec.sel.length)return 'skip';
  return rec.sel.join('')===q.answer?'right':'wrong';
@@ -1087,6 +1121,8 @@ function finishPass(){
  const total=s.records.length;let right=0,wrongIds=[],skipIds=[],graduated=0;
  for(const rec of s.records){
   const q=BYID[rec.qid],res=passJudge(q,rec);
+  rec.passRes=res;rec.rejudged=false;
+  rec.prevProg=S.prog[q.id]?{...S.prog[q.id]}:null; // 结算改判时回滚用
   rec.result=res==='right'?'right':'wrong';
   bumpStats(q,res==='right');
   if(res==='right'){right++;if(applyGrade(q,true,'hui','normal'))graduated++}
@@ -1133,6 +1169,20 @@ function wrongItemHtml(qid,tag){
  <div style="margin-top:4px">${esc(q.group||q.stem)}</div>
  <div class="wa">正确答案：<b>${esc(ans)}</b></div></div>`;
 }
+// 结算页填空自核改判：只在结算当场，改判后分数/待复习/记录/统计同步修正
+function rejudgeFill(qid){
+ const s=session;if(!s||!s.passResult)return;
+ const rec=s.records.find(r=>r.qid===qid),h=s.passResult,q=BYID[qid];
+ if(!rec||!q||rec.rejudged||rec.passRes!=='wrong'||q.type!=='填空')return;
+ rec.rejudged=true;rec.result='right';
+ h.right++;h.wrong=Math.max(0,h.wrong-1);
+ h.wrongIds=h.wrongIds.filter(id=>id!==qid);
+ h.score=h.total?Math.round(h.right/h.total*1000)/10:0;
+ const st=S.stats[qid];if(st){st.w=Math.max(0,st.w-1);st.r++}
+ if(rec.prevProg)S.prog[qid]={...rec.prevProg};else delete S.prog[qid];
+ if(applyGrade(q,true,'hui','normal'))h.graduated++;
+ save();render();
+}
 function rPassSettle(){
  setBottom('');const s=session,h=s.passResult,c=COURSES[s.ci];
  const mood=h.score>=70?'happy':h.score>=50?null:'sad';
@@ -1143,7 +1193,15 @@ function rPassSettle(){
  <div class="stats"><div class="sc"><b style="color:var(--good)">${h.right}</b><span>答对</span></div>
  <div class="sc"><b style="color:var(--bad)">${h.wrong}</b><span>答错</span></div>
  <div class="sc"><b style="color:var(--accent)">${h.skip}</b><span>跳过</span></div></div></div>
- ${h.wrongIds.length?`<div class="sub" style="font-weight:700;color:var(--text);margin:6px 2px 10px">本次错题（已进待复习）</div>`+h.wrongIds.map(id=>wrongItemHtml(id)).join(''):''}
+ ${(()=>{const fills=s.records.filter(r=>r.passRes==='wrong'&&BYID[r.qid]&&BYID[r.qid].type==='填空');
+  return fills.length?`<div class="sub" style="font-weight:700;color:var(--text);margin:6px 2px 10px">填空判错 · 自核改判</div>
+  <div class="sub" style="margin:0 2px 10px">意思对但写法和标准答案不一样的，点改判为对，分数和待复习会同步修正</div>`+
+  fills.map(r=>{const q=BYID[r.qid];return `<div class="wrongitem"><span class="qtag">填空题</span>
+   <div style="margin-top:4px">${esc(q.stem)}</div>
+   <div class="wa">你的答案：<b>${esc(r.fill||'')}</b></div>
+   <div class="wa">标准答案：<b>${esc(q.answer)}</b></div>
+   ${r.rejudged?'<span class="rejudgedtag">已改判为对</span>':`<button class="rejudgebtn" onclick="rejudgeFill('${q.id}')">改判为对</button>`}</div>`}).join(''):''})()}
+ ${h.wrongIds.filter(id=>BYID[id]&&BYID[id].type!=='填空').length?`<div class="sub" style="font-weight:700;color:var(--text);margin:6px 2px 10px">本次错题（已进待复习）</div>`+h.wrongIds.filter(id=>BYID[id]&&BYID[id].type!=='填空').map(id=>wrongItemHtml(id)).join(''):''}
  ${h.skipIds.length?`<div class="sub" style="font-weight:700;color:var(--text);margin:6px 2px 10px">跳过的题（已进待复习）</div>`+h.skipIds.map(id=>wrongItemHtml(id,'跳过')).join(''):''}
  <button class="btn primary" style="--c:${c.color};margin-top:8px" onclick="startPass(${s.ci})">再过一遍</button>
  <button class="textbtn" onclick="go({page:'passHist',ci:${s.ci}})">看过一遍记录</button>
@@ -1230,7 +1288,9 @@ const CHANGELOG=[
   '变式题改为特殊题型：不计入已掌握、不占进度分母，已毕业的变式题已清出；变式答错把对应原题打进待复习，答对不影响原题',
   '新增过一遍模式：全部原题按单选→多选→判断→填空分段过（段内随机），不重复、没错题重现没关联推荐；底部只有下一题大按钮，没作答直接下一题按错题算，考完结算出分（满分100），答题卡可跳回去改',
   '过一遍可中途退出保存进度，三门课各自进行中；每次过完保存记录与错题快照，在「过一遍」主页里回看',
-  '无限流出题加入上次作答时间加权：隔得越久越容易出现，刚做过的先压低出现概率']},
+  '无限流出题加入上次作答时间加权：隔得越久越容易出现，刚做过的先压低出现概率',
+  '过一遍填空判分放宽：101~105 与 101-105、101至105 等价，% 与 / 等价，括号别名写哪个都算对；结算页判错的填空可自核改判，分数与待复习同步修正',
+  '判断题选项固定 A=对、B=错，不再打乱顺序；修复填空答案串到下一题的问题，过一遍填空输入框去掉提示文字']},
  {v:'v1.2',date:'2026-12-25',items:[
   '关联推荐跨题型：答错或蒙的之后，隔3-5道推一道同知识点、不同题型的原题（不推变式题，思政可跨章节），答对只算蒙的',
   '新增无限流模式：全题型按概率出题，错的、蒙的出现更勤，已掌握低概率抽查；右上角设置可开关变式题、错题重复、关联推荐、已掌握抽查',
