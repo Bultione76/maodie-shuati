@@ -304,6 +304,9 @@ const COURSES=[
  {name:"食品标准与法规",short:"食品标准与法规",full:"",color:"#2c4a7c"},
  {name:"习近平新时代中国特色社会主义思想概论",short:"习思想概论",full:"习近平新时代中国特色社会主义思想概论",color:"#a03a2e"}];
 const TYPES=["单选","多选","填空","判断","变式"];
+const OPT_KEYS="ABCDEFGHIJKLMNOPQRSTUVWXYZ"; // 选项字母不限于 ABCD（题库有多选 5/6/7 选项）
+const optKey=i=>OPT_KEYS[i];
+const optIndex=k=>OPT_KEYS.indexOf(k);
 const availTypes=ci=>ci===2?TYPES.filter(t=>t!=='变式'):TYPES;
 const effTypes=ci=>S.prefs.types.filter(t=>availTypes(ci).includes(t));
 function typeMatch(q,ci){const ts=effTypes(ci);if(!ts.length)return true;return q.kind?ts.includes('变式'):ts.includes(q.type)}
@@ -706,14 +709,14 @@ function questionBody(q,rec,readonly){
   if(answered)h+=`<p class="answerline">正确答案：<b>${hlOn()?ansParts(q.answer).map(p=>'<mark class="hl hl-point">'+esc(p)+'</mark>').join('；'):esc(q.answer)}</b></p>`;
  }else{
   const order=optOrder(q,rec&&rec.order);
-  h+='<div class="opts">'+order.map((oi,pos)=>{const key='ABCD'[oi],t=q.options[oi];
-   let cls='opt',lb='ABCD'[pos];
+  h+='<div class="opts">'+order.map((oi,pos)=>{const key=optKey(oi),t=q.options[oi];
+   let cls='opt',lb=optKey(pos);
    if(rec&&rec.sel.includes(key))cls+=' sel';
    if(answered){if(q.answer.includes(key)){cls+=' right';lb='✓'}else if(rec&&rec.sel.includes(key)){cls+=' wrong';lb='✕'}}
    const fn=readonly?'':`onclick="tapOpt('${key}')"`;
    return `<button class="${cls}" ${fn} ${answered?'disabled':''}><span class="lb">${lb}</span><span>${answered?hlText(t,(q.hl[2]||[])[oi]):esc(t)}</span></button>`}).join('')+'</div>';
   if(q.type==='多选'&&!answered&&!readonly&&!(session&&session.mode==='pass'))h+=`<button class="confirmbtn" style="--c:${COURSES[session?session.ci:q.ci].color}" ${rec&&rec.sel.length?'':'disabled'} onclick="confirmMulti()">确认答案</button>`;
-  if(answered)h+=`<p class="answerline">正确答案：<b>${q.answer.split('').map(k=>{const oi='ABCD'.indexOf(k);return hlText(q.options[oi],(q.hl[2]||[])[oi])}).join('；')}</b></p>`;
+  if(answered)h+=`<p class="answerline">正确答案：<b>${q.answer.split('').map(k=>{const oi=optIndex(k);return hlText(q.options[oi],(q.hl[2]||[])[oi])}).join('；')}</b></p>`;
  }
  return h+'</div>';
 }
@@ -928,7 +931,7 @@ function mTap(qid,key){
   const el=document.getElementById('m-'+qid);
   if(el){
    el.querySelectorAll('.opts .opt').forEach((btn,pos)=>{
-    btn.classList.toggle('sel',a.sel.includes('ABCD'[optOrder(q,a.order)[pos]]));
+    btn.classList.toggle('sel',a.sel.includes(optKey(optOrder(q,a.order)[pos])));
    });
    const cb=el.querySelector('.confirmbtn');if(cb)cb.disabled=!a.sel.length;
   }
@@ -965,8 +968,8 @@ function mBody(q,a,noAnim){
   }
  }else{
   const answered=a.result!=null;
-  h+='<div class="opts">'+optOrder(q,a.order).map((oi,pos)=>{const key='ABCD'[oi],t=q.options[oi];
-   let cls='opt',lb='ABCD'[pos];
+  h+='<div class="opts">'+optOrder(q,a.order).map((oi,pos)=>{const key=optKey(oi),t=q.options[oi];
+   let cls='opt',lb=optKey(pos);
    if(a.sel.includes(key))cls+=' sel';
    if(answered){if(q.answer.includes(key)){cls+=' right';lb='✓'}else if(a.sel.includes(key)){cls+=' wrong';lb='✕'}}
    return `<button class="${cls}" onclick="event.stopPropagation();mTap('${q.id}','${key}')" ${answered?'disabled':''}><span class="lb">${lb}</span><span>${answered?hlText(t,(q.hl[2]||[])[oi]):esc(t)}</span></button>`}).join('')+'</div>';
@@ -1164,7 +1167,7 @@ function rPassCard(){
 }
 function wrongItemHtml(qid,tag){
  const q=BYID[qid];if(!q)return '';
- const ans=q.type==='填空'?q.answer:q.answer.split('').map(k=>q.options['ABCD'.indexOf(k)]).join('；');
+ const ans=q.type==='填空'?q.answer:q.answer.split('').map(k=>q.options[optIndex(k)]).join('；');
  return `<div class="wrongitem"><span class="qtag">${q.type}题${tag?' · '+tag:''}</span>
  <div style="margin-top:4px">${esc(q.group||q.stem)}</div>
  <div class="wa">正确答案：<b>${esc(ans)}</b></div></div>`;
@@ -1290,7 +1293,8 @@ const CHANGELOG=[
   '过一遍可中途退出保存进度，三门课各自进行中；每次过完保存记录与错题快照，在「过一遍」主页里回看',
   '无限流出题加入上次作答时间加权：隔得越久越容易出现，刚做过的先压低出现概率',
   '过一遍填空判分放宽：101~105 与 101-105、101至105 等价，% 与 / 等价，括号别名写哪个都算对；结算页判错的填空可自核改判，分数与待复习同步修正',
-  '判断题选项固定 A=对、B=错，不再打乱顺序；修复填空答案串到下一题的问题，过一遍填空输入框去掉提示文字']},
+  '判断题选项固定 A=对、B=错，不再打乱顺序；修复填空答案串到下一题的问题，过一遍填空输入框去掉提示文字',
+  '修复超过4个选项的多选题显示与判分（5/6/7选项标签、正确答案与判分完整）']},
  {v:'v1.2',date:'2026-12-25',items:[
   '关联推荐跨题型：答错或蒙的之后，隔3-5道推一道同知识点、不同题型的原题（不推变式题，思政可跨章节），答对只算蒙的',
   '新增无限流模式：全题型按概率出题，错的、蒙的出现更勤，已掌握低概率抽查；右上角设置可开关变式题、错题重复、关联推荐、已掌握抽查',
